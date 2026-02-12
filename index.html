@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto Image Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-start min-h-screen p-4">
+
+  <div class="bg-white shadow-xl rounded-2xl p-6 w-full max-w-4xl text-center">
+    <h1 class="text-2xl font-bold mb-4 text-gray-800">🖼️ Auto Image Converter</h1>
+
+    <div id="dropZone"
+      class="border-4 border-dashed border-gray-300 rounded-lg p-6 mb-4 cursor-pointer hover:border-blue-400 transition-colors relative">
+      <p class="text-gray-600 mb-2">Drag & Drop images here or click to select multiple files</p>
+      <input id="fileInput" type="file" accept="image/*" multiple
+        class="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer" />
+    </div>
+
+    <div class="mb-4">
+      <label class="mr-2 font-semibold text-gray-700">Convert to:</label>
+      <select id="formatSelect" class="border border-gray-300 rounded-lg p-2">
+        <option value="png">PNG</option>
+        <option value="jpg">JPG</option>
+      </select>
+    </div>
+
+    <div id="previewContainer" class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const formatSelect = document.getElementById('formatSelect');
+    const previewContainer = document.getElementById('previewContainer');
+    const dropZone = document.getElementById('dropZone');
+
+    let files = [];
+
+    // Drag & Drop Events
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-blue-400');
+    });
+
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-blue-400'));
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-blue-400');
+      addFiles(Array.from(e.dataTransfer.files));
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      addFiles(Array.from(e.target.files));
+    });
+
+    function addFiles(selectedFiles) {
+      const imageFiles = selectedFiles.filter(f => f.type.startsWith('image/'));
+      files = files.concat(imageFiles);
+      convertAndPreview();
+    }
+
+    function convertAndPreview() {
+      const format = formatSelect.value;
+      previewContainer.innerHTML = '';
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.src = e.target.result;
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+
+            const mimeType = format === 'jpg' ? 'image/jpg' : 'image/png';
+            const convertedURL = canvas.toDataURL(mimeType, 1.0);
+
+            const div = document.createElement('div');
+            div.className = 'bg-gray-50 p-2 rounded-lg shadow flex flex-col items-center';
+            div.innerHTML = `
+              <img src="${convertedURL}" class="rounded-lg max-h-48 object-contain mb-2">
+              <span class="text-gray-700 text-sm mb-2">${file.name}</span>
+              <a href="${convertedURL}" download="converted_${file.name.split('.')[0]}.${format}" 
+                 class="bg-green-500 hover:bg-green-600 text-white font-semibold py-1 px-3 rounded-lg transition-all inline-block">
+                 Download
+              </a>
+            `;
+            previewContainer.appendChild(div);
+          };
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Reconvert when format changes
+    formatSelect.addEventListener('change', () => {
+      if (files.length) convertAndPreview();
+    });
+  </script>
+</body>
+</html>
