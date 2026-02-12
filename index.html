@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Auto Image Converter</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body class="bg-gray-100 flex flex-col items-center justify-start min-h-screen p-4">
 
@@ -18,12 +19,25 @@
         class="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer" />
     </div>
 
-    <div class="mb-4">
-      <label class="mr-2 font-semibold text-gray-700">Convert to:</label>
+    <div class="mb-4 flex flex-wrap justify-center items-center gap-2">
+      <label class="font-semibold text-gray-700">Convert to:</label>
       <select id="formatSelect" class="border border-gray-300 rounded-lg p-2">
         <option value="png">PNG</option>
         <option value="jpg">JPG</option>
       </select>
+
+      <label class="font-semibold text-gray-700 ml-4">Regex Rename:</label>
+      <input id="regexPattern" type="text" placeholder="Pattern" class="border p-2 rounded-lg">
+      <input id="regexReplace" type="text" placeholder="Replacement" class="border p-2 rounded-lg">
+      <button id="applyRegex"
+        class="bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg transition-all">
+        Apply Regex
+      </button>
+
+      <button id="downloadZip"
+        class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition-all">
+        Download All as ZIP
+      </button>
     </div>
 
     <div id="previewContainer" class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
@@ -34,8 +48,13 @@
     const formatSelect = document.getElementById('formatSelect');
     const previewContainer = document.getElementById('previewContainer');
     const dropZone = document.getElementById('dropZone');
+    const downloadZip = document.getElementById('downloadZip');
+    const regexPattern = document.getElementById('regexPattern');
+    const regexReplace = document.getElementById('regexReplace');
+    const applyRegex = document.getElementById('applyRegex');
 
     let files = [];
+    let convertedImages = [];
 
     // Drag & Drop Events
     dropZone.addEventListener('dragover', (e) => {
@@ -63,7 +82,9 @@
 
     function convertAndPreview() {
       const format = formatSelect.value;
+      convertedImages = [];
       previewContainer.innerHTML = '';
+
       files.forEach(file => {
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -76,15 +97,19 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0);
 
-            const mimeType = format === 'jpg' ? 'image/jpg' : 'image/png';
+            const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
             const convertedURL = canvas.toDataURL(mimeType, 1.0);
+
+            // Store converted file data
+            const fileName = `${file.name.split('.')[0]}.${format}`;
+            convertedImages.push({ name: fileName, dataUrl: convertedURL });
 
             const div = document.createElement('div');
             div.className = 'bg-gray-50 p-2 rounded-lg shadow flex flex-col items-center';
             div.innerHTML = `
               <img src="${convertedURL}" class="rounded-lg max-h-48 object-contain mb-2">
-              <span class="text-gray-700 text-sm mb-2">${file.name}</span>
-              <a href="${convertedURL}" download="converted_${file.name.split('.')[0]}.${format}" 
+              <span class="text-gray-700 text-sm mb-2">${fileName}</span>
+              <a href="${convertedURL}" download="${fileName}" 
                  class="bg-green-500 hover:bg-green-600 text-white font-semibold py-1 px-3 rounded-lg transition-all inline-block">
                  Download
               </a>
@@ -99,6 +124,57 @@
     // Reconvert when format changes
     formatSelect.addEventListener('change', () => {
       if (files.length) convertAndPreview();
+    });
+
+    // Regex rename functionality
+    applyRegex.addEventListener('click', () => {
+      const pattern = regexPattern.value;
+      const replacement = regexReplace.value;
+
+      if (!pattern) return alert('Please enter a regex pattern!');
+
+      let regex;
+      try {
+        regex = new RegExp(pattern, 'g'); // global replace
+      } catch (e) {
+        return alert('Invalid regex: ' + e.message);
+      }
+
+      convertedImages.forEach(img => {
+        const nameWithoutExt = img.name.substring(0, img.name.lastIndexOf('.'));
+        const ext = img.name.split('.').pop();
+        img.name = nameWithoutExt.replace(regex, replacement) + '.' + ext;
+      });
+
+      // Refresh previews
+      previewContainer.querySelectorAll('span').forEach((span, i) => {
+        span.textContent = convertedImages[i].name;
+      });
+      previewContainer.querySelectorAll('a').forEach((a, i) => {
+        a.download = convertedImages[i].name;
+        a.href = convertedImages[i].dataUrl;
+      });
+    });
+
+    // Download all converted files as ZIP
+    downloadZip.addEventListener('click', async () => {
+      if (!convertedImages.length) {
+        alert('Please convert some images first!');
+        return;
+      }
+
+      const zip = new JSZip();
+      for (const img of convertedImages) {
+        const base64 = img.dataUrl.split(',')[1];
+        zip.file(img.name, base64, { base64: true });
+      }
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'converted_images.zip';
+      a.click();
     });
   </script>
 </body>
